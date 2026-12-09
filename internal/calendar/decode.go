@@ -10,7 +10,10 @@ import (
 	"unicode/utf8"
 )
 
-var tupleName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+var (
+	tupleName     = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	pointerEscape = strings.NewReplacer("~", "~0", "/", "~1")
+)
 
 var valueTypes = map[string]bool{
 	"text": true, "uri": true, "cal-address": true, "integer": true, "float": true,
@@ -37,9 +40,14 @@ func DecodeEvent(data []byte) (Event, error) {
 		return Event{}, invalidRequest("", "JSON must contain valid Unicode")
 	}
 
+	// Apply encoding/json's nesting limit before walking object keys.
+	if !json.Valid(data) {
+		return Event{}, invalidRequest("", "invalid JSON")
+	}
+
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
-	decoded, err := readJSON(decoder, "")
+	decoded, err := readJSON(decoder, nil)
 	if err != nil {
 		return Event{}, err
 	}
@@ -64,10 +72,10 @@ func DecodeEvent(data []byte) (Event, error) {
 	return validateEvent(component)
 }
 
-func readJSON(decoder *json.Decoder, pointer string) (any, error) {
+func readJSON(decoder *json.Decoder, path []string) (any, error) {
 	token, err := decoder.Token()
 	if err != nil {
-		return nil, invalidRequest(pointer, "invalid JSON")
+		return nil, invalidRequest(jsonPointer(path), "invalid JSON")
 	}
 
 	switch token {
@@ -77,33 +85,34 @@ func readJSON(decoder *json.Decoder, pointer string) (any, error) {
 			token, err := decoder.Token()
 			key, ok := token.(string)
 			if err != nil || !ok {
-				return nil, invalidRequest(pointer, "invalid JSON object")
+				return nil, invalidRequest(jsonPointer(path), "invalid JSON object")
 			}
-			child := pointerKey(pointer, key)
+			path = append(path, key)
 			if _, exists := object[key]; exists {
-				return nil, invalidRequest(child, "duplicate object key")
+				return nil, invalidRequest(jsonPointer(path), "duplicate object key")
 			}
-			value, err := readJSON(decoder, child)
+			value, err := readJSON(decoder, path)
 			if err != nil {
 				return nil, err
 			}
+			path = path[:len(path)-1]
 			object[key] = value
 		}
 		if token, err := decoder.Token(); err != nil || token != json.Delim('}') {
-			return nil, invalidRequest(pointer, "invalid JSON object")
+			return nil, invalidRequest(jsonPointer(path), "invalid JSON object")
 		}
 		return object, nil
 	case json.Delim('['):
 		array := make([]any, 0)
 		for decoder.More() {
-			value, err := readJSON(decoder, pointerIndex(pointer, len(array)))
+			value, err := readJSON(decoder, append(path, strconv.Itoa(len(array))))
 			if err != nil {
 				return nil, err
 			}
 			array = append(array, value)
 		}
 		if token, err := decoder.Token(); err != nil || token != json.Delim(']') {
-			return nil, invalidRequest(pointer, "invalid JSON array")
+			return nil, invalidRequest(jsonPointer(path), "invalid JSON array")
 		}
 		return array, nil
 	default:
@@ -251,8 +260,16 @@ func pointerIndex(pointer string, index int) string {
 }
 
 func pointerKey(pointer, key string) string {
-	key = strings.NewReplacer("~", "~0", "/", "~1").Replace(key)
-	return pointer + "/" + key
+	return pointer + "/" + pointerEscape.Replace(key)
+}
+
+func jsonPointer(path []string) string {
+	var pointer strings.Builder
+	for _, segment := range path {
+		pointer.WriteByte('/')
+		pointer.WriteString(pointerEscape.Replace(segment))
+	}
+	return pointer.String()
 }
 
 func invalidRequest(pointer, detail string) error {

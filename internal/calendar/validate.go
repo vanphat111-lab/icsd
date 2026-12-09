@@ -365,7 +365,7 @@ func allowedText(text string, allowNewline bool) bool {
 }
 
 func validURI(text string) bool {
-	const punctuation = "-._~:/?#[]@!$&'()*+,;=%"
+	const punctuation = "-._~:/?#[]@!$&'()*+,;="
 	for i := 0; i < len(text); i++ {
 		character := text[i]
 		if character == '%' {
@@ -378,12 +378,13 @@ func validURI(text string) bool {
 			i += 2
 			continue
 		}
-		if !strings.ContainsRune(punctuation, rune(character)) &&
-			!(character >= 'a' && character <= 'z') &&
-			!(character >= 'A' && character <= 'Z') &&
-			!(character >= '0' && character <= '9') {
-			return false
+		if (character >= 'a' && character <= 'z') ||
+			(character >= 'A' && character <= 'Z') ||
+			(character >= '0' && character <= '9') ||
+			strings.ContainsRune(punctuation, rune(character)) {
+			continue
 		}
+		return false
 	}
 	parsed, err := url.Parse(text)
 	return err == nil && parsed.IsAbs()

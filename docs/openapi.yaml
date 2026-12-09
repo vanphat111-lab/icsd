@@ -1,0 +1,985 @@
+openapi: 3.1.1
+info:
+  title: icsd HTTP API
+  version: 1.0.0-draft
+  description: |
+    Draft v1 contract. See technical-spec.md for the jCal profile, ownership rules,
+    publication and retry behavior. See format-conformance.md for semantic validation
+    and JSON-to-ICS fixtures. Deployment limits also apply.
+security:
+  - ProducerKey: []
+tags:
+  - name: Calendars
+  - name: Events
+  - name: Feeds
+paths:
+  '/api/v1/calendars':
+    servers:
+      - url: https://management.example.com
+    get:
+      tags: [Calendars]
+      operationId: listCalendars
+      summary: List calendars owned by the producer
+      parameters:
+        - { $ref: '#/components/parameters/ExternalId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { $ref: '#/components/responses/CalendarList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [Calendars]
+      operationId: createCalendar
+      summary: Create a calendar and return its capability URL
+      description: Retry with the same external_id. A duplicate returns 409 and preserves the current token.
+      requestBody: { $ref: '#/components/requestBodies/CreateCalendar' }
+      responses:
+        '201': { $ref: '#/components/responses/CalendarCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/InvalidData' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  '/api/v1/calendars/{id}':
+    servers:
+      - url: https://management.example.com
+    parameters:
+      - { $ref: '#/components/parameters/CalendarId' }
+    get:
+      tags: [Calendars]
+      operationId: getCalendar
+      summary: Get a calendar
+      responses:
+        '200': { $ref: '#/components/responses/Calendar' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [Calendars]
+      operationId: patchCalendar
+      summary: Update calendar metadata
+      parameters:
+        - { $ref: '#/components/parameters/IfCalendarRevision' }
+      requestBody: { $ref: '#/components/requestBodies/PatchCalendar' }
+      responses:
+        '200': { $ref: '#/components/responses/Calendar' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/StaleRevision' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/InvalidData' }
+        '428': { $ref: '#/components/responses/RequiredRevision' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [Calendars]
+      operationId: deleteCalendar
+      summary: Permanently delete a calendar
+      parameters:
+        - { $ref: '#/components/parameters/IfCalendarRevision' }
+      responses:
+        '204': { $ref: '#/components/responses/CalendarDeleted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/StaleRevision' }
+        '428': { $ref: '#/components/responses/RequiredRevision' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  '/api/v1/calendars/{id}/rotate-token':
+    servers:
+      - url: https://management.example.com
+    parameters:
+      - { $ref: '#/components/parameters/CalendarId' }
+    post:
+      tags: [Calendars]
+      operationId: rotateFeedToken
+      summary: Rotate the token and return a new capability URL
+      description: The old token returns 404 after commit. Follow the specification to recover from a lost response.
+      parameters:
+        - { $ref: '#/components/parameters/IfCalendarRevision' }
+      responses:
+        '200': { $ref: '#/components/responses/TokenRotated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/StaleRevision' }
+        '428': { $ref: '#/components/responses/RequiredRevision' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  '/api/v1/calendars/{id}/events':
+    servers:
+      - url: https://management.example.com
+    parameters:
+      - { $ref: '#/components/parameters/CalendarId' }
+    get:
+      tags: [Events]
+      operationId: listEvents
+      summary: List events in a calendar
+      description: A cursor is valid only for the revision read on the first page.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { $ref: '#/components/responses/EventList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [Events]
+      operationId: createEvent
+      summary: Create an event
+      parameters:
+        - { $ref: '#/components/parameters/IfCalendarRevision' }
+      requestBody: { $ref: '#/components/requestBodies/Event' }
+      responses:
+        '201': { $ref: '#/components/responses/EventCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/StaleRevision' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/InvalidData' }
+        '428': { $ref: '#/components/responses/RequiredRevision' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    put:
+      tags: [Events]
+      operationId: replaceEvents
+      summary: Replace the complete event snapshot
+      description: Matching identities retain their event IDs. An empty array clears all events. An invalid snapshot leaves the previous state intact.
+      parameters:
+        - { $ref: '#/components/parameters/IfCalendarRevision' }
+      requestBody: { $ref: '#/components/requestBodies/Snapshot' }
+      responses:
+        '200': { $ref: '#/components/responses/SnapshotApplied' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/StaleRevision' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/InvalidData' }
+        '428': { $ref: '#/components/responses/RequiredRevision' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [Events]
+      operationId: clearEvents
+      summary: Clear all events
+      parameters:
+        - { $ref: '#/components/parameters/IfCalendarRevision' }
+      responses:
+        '204': { $ref: '#/components/responses/EventsDeleted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/StaleRevision' }
+        '422': { $ref: '#/components/responses/InvalidData' }
+        '428': { $ref: '#/components/responses/RequiredRevision' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  '/api/v1/calendars/{id}/events/{event_id}':
+    servers:
+      - url: https://management.example.com
+    parameters:
+      - { $ref: '#/components/parameters/CalendarId' }
+      - { $ref: '#/components/parameters/EventId' }
+    get:
+      tags: [Events]
+      operationId: getEvent
+      summary: Get an event
+      responses:
+        '200': { $ref: '#/components/responses/Event' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    put:
+      tags: [Events]
+      operationId: replaceEvent
+      summary: Replace the producer-owned VEVENT
+      description: UID and recurrence identity are immutable.
+      parameters:
+        - { $ref: '#/components/parameters/IfCalendarRevision' }
+      requestBody: { $ref: '#/components/requestBodies/Event' }
+      responses:
+        '200': { $ref: '#/components/responses/Event' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/StaleRevision' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/InvalidData' }
+        '428': { $ref: '#/components/responses/RequiredRevision' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [Events]
+      operationId: patchEvent
+      summary: Replace selected property groups or the alarm list
+      parameters:
+        - { $ref: '#/components/parameters/IfCalendarRevision' }
+      requestBody: { $ref: '#/components/requestBodies/PatchEvent' }
+      responses:
+        '200': { $ref: '#/components/responses/Event' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/StaleRevision' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/InvalidData' }
+        '428': { $ref: '#/components/responses/RequiredRevision' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [Events]
+      operationId: deleteEvent
+      summary: Delete an event
+      description: Deleting a recurring master also deletes its exceptions.
+      parameters:
+        - { $ref: '#/components/parameters/IfCalendarRevision' }
+      responses:
+        '204': { $ref: '#/components/responses/EventsDeleted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/StaleRevision' }
+        '422': { $ref: '#/components/responses/InvalidData' }
+        '428': { $ref: '#/components/responses/RequiredRevision' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  '/api/v1/calendars/{id}/events:batch':
+    servers:
+      - url: https://management.example.com
+    parameters:
+      - { $ref: '#/components/parameters/CalendarId' }
+    post:
+      tags: [Events]
+      operationId: batchUpsertEvents
+      summary: Batch upsert event theo identity
+      description: Replace each matching component in full. All changes commit together.
+      parameters:
+        - { $ref: '#/components/parameters/IfCalendarRevision' }
+      requestBody: { $ref: '#/components/requestBodies/Batch' }
+      responses:
+        '200': { $ref: '#/components/responses/BatchApplied' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Disabled' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/StaleRevision' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/InvalidData' }
+        '428': { $ref: '#/components/responses/RequiredRevision' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  '/feeds/{token}.ics':
+    servers:
+      - url: https://ics.example.com
+    parameters:
+      - { $ref: '#/components/parameters/FeedToken' }
+      - { $ref: '#/components/parameters/IfMatch' }
+      - { $ref: '#/components/parameters/IfUnmodifiedSince' }
+      - { $ref: '#/components/parameters/IfNoneMatch' }
+      - { $ref: '#/components/parameters/IfModifiedSince' }
+    get:
+      tags: [Feeds]
+      operationId: getFeed
+      summary: Get iCalendar from the subscription URL
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Feed' }
+        '304': { $ref: '#/components/responses/FeedNotModified' }
+        '404': { $ref: '#/components/responses/FeedNotFound' }
+        '412': { $ref: '#/components/responses/FeedPreconditionFailed' }
+        '429': { $ref: '#/components/responses/FeedRateLimited' }
+        '503': { $ref: '#/components/responses/FeedUnavailable' }
+    head:
+      tags: [Feeds]
+      operationId: headFeed
+      summary: Get subscription feed metadata
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/FeedHead' }
+        '304': { $ref: '#/components/responses/FeedNotModified' }
+        '404': { $ref: '#/components/responses/FeedNotFound' }
+        '412': { $ref: '#/components/responses/FeedPreconditionFailed' }
+        '429': { $ref: '#/components/responses/FeedRateLimited' }
+        '503': { $ref: '#/components/responses/FeedUnavailable' }
+components:
+  securitySchemes:
+    ProducerKey:
+      type: http
+      scheme: bearer
+      bearerFormat: API key
+  parameters:
+    CalendarId:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/ResourceId' }
+    EventId:
+      name: event_id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/ResourceId' }
+    IfCalendarRevision:
+      name: If-Calendar-Revision
+      in: header
+      required: true
+      description: The observed revision as a positive decimal integer in canonical ASCII form.
+      schema: { $ref: '#/components/schemas/Revision' }
+    ExternalId:
+      name: external_id
+      in: query
+      description: Exact match within the producer. Returns at most one item. Omit the cursor when this filter is present.
+      schema: { $ref: '#/components/schemas/ExternalId' }
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque cursor from the previous page. Keep the same filter and limit.
+      schema: { type: string, minLength: 1, maxLength: 2048 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    FeedToken:
+      name: token
+      in: path
+      required: true
+      description: 32 random bytes in canonical unpadded Base64URL. Invalid or revoked tokens return 404.
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$' }
+    IfMatch:
+      name: If-Match
+      in: header
+      schema: { type: string }
+    IfUnmodifiedSince:
+      name: If-Unmodified-Since
+      in: header
+      description: HTTP-date. Ignored when If-Match is present or the date validator is unreliable.
+      schema: { type: string }
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      description: A list of entity tags or *. Uses weak comparison and takes precedence over If-Modified-Since.
+      schema: { type: string }
+    IfModifiedSince:
+      name: If-Modified-Since
+      in: header
+      description: HTTP-date. Applies when If-None-Match is absent and the date validator is reliable.
+      schema: { type: string }
+  headers:
+    CalendarRevision:
+      required: true
+      schema: { $ref: '#/components/schemas/Revision' }
+    NoStore:
+      required: true
+      schema: { type: string, const: no-store }
+    FeedCacheControl:
+      required: true
+      schema: { type: string, const: 'private, no-cache' }
+    Location:
+      required: true
+      description: URI of the new resource on the management listener.
+      schema: { type: string, format: uri-reference }
+    FeedETag:
+      required: true
+      description: SHA-256 of the ICS bytes as a strong entity tag.
+      schema: { type: string, pattern: '^"[0-9a-f]{64}"$' }
+    LastModified:
+      description: HTTP-date of the last byte change. May be omitted when the date validator is unreliable.
+      schema: { type: string }
+    Date:
+      required: true
+      description: Response time as an HTTP-date.
+      schema: { type: string }
+    FeedContentDisposition:
+      required: true
+      schema: { type: string, const: 'inline; filename="calendar.ics"' }
+    RetryAfter:
+      required: true
+      description: Retry delay in seconds.
+      schema: { type: integer, minimum: 1 }
+    BearerChallenge:
+      required: true
+      schema: { type: string, example: 'Bearer realm="icsd"' }
+  requestBodies:
+    CreateCalendar:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CalendarCreate' }
+          example:
+            external_id: user_123
+            metadata:
+              properties:
+                - [name, { language: vi }, text, 'Lịch thực hành']
+    PatchCalendar:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CalendarPatch' }
+    Event:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EventWrite' }
+          example:
+            component:
+              - vevent
+              - - [uid, {}, text, 16f35b92-a5ee-4b38-983d-119432604ccf]
+                - [dtstart, {}, date, '2026-12-10']
+                - [dtend, {}, date, '2026-12-11']
+                - [summary, { language: vi }, text, 'Lịch thực hành']
+              - []
+    PatchEvent:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EventPatch' }
+          example:
+            properties:
+              summary:
+                - [summary, {}, text, 'Lịch thực hành đã cập nhật']
+              location: []
+    Batch:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/BatchWrite' }
+    Snapshot:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SnapshotWrite' }
+          example: { events: [] }
+  responses:
+    CalendarList:
+      description: Page of calendars owned by the producer.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CalendarPage' }
+    Calendar:
+      description: Current calendar metadata.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Calendar-Revision: { $ref: '#/components/headers/CalendarRevision' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Calendar' }
+    CalendarCreated:
+      description: Calendar created. The producer stores feed_url.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Calendar-Revision: { $ref: '#/components/headers/CalendarRevision' }
+        Location: { $ref: '#/components/headers/Location' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CalendarWithFeed' }
+    CalendarDeleted:
+      description: Calendar and associated data deleted.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+    TokenRotated:
+      description: Previous token revoked. The producer stores the new feed_url.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Calendar-Revision: { $ref: '#/components/headers/CalendarRevision' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CalendarWithFeed' }
+    EventList:
+      description: Page of events in the calendar.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Calendar-Revision: { $ref: '#/components/headers/CalendarRevision' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EventPage' }
+    Event:
+      description: Event with icsd-managed properties.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Calendar-Revision: { $ref: '#/components/headers/CalendarRevision' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Event' }
+    EventCreated:
+      description: Event created.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Calendar-Revision: { $ref: '#/components/headers/CalendarRevision' }
+        Location: { $ref: '#/components/headers/Location' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Event' }
+    EventsDeleted:
+      description: Deletion complete.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Calendar-Revision: { $ref: '#/components/headers/CalendarRevision' }
+    SnapshotApplied:
+      description: Snapshot committed.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Calendar-Revision: { $ref: '#/components/headers/CalendarRevision' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SnapshotResult' }
+    BatchApplied:
+      description: Batch committed. Items follow input order.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Calendar-Revision: { $ref: '#/components/headers/CalendarRevision' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/BatchResult' }
+    BadRequest:
+      description: Invalid JSON, schema, cursor, parameter or header.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Missing, invalid or unknown credential.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        WWW-Authenticate: { $ref: '#/components/headers/BearerChallenge' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Disabled:
+      description: The producer associated with the credential is disabled.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Resource unavailable within the producer's scope.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Duplicate identity, stale cursor or exhausted revision range.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    StaleRevision:
+      description: The supplied revision differs from the current revision.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    RequiredRevision:
+      description: Missing If-Calendar-Revision.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooLarge:
+      description: Request exceeds the byte limit.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnsupportedMediaType:
+      description: Unsupported request Content-Type.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    InvalidData:
+      description: Calendar data violates the profile, exceeds a limit or has an invalid identity.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    RateLimited:
+      description: Request rate limit exceeded.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    InternalError:
+      description: Internal server error.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unavailable:
+      description: Temporarily unavailable.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Feed:
+      description: The iCalendar representation for a valid token.
+      headers:
+        Date: { $ref: '#/components/headers/Date' }
+        ETag: { $ref: '#/components/headers/FeedETag' }
+        Last-Modified: { $ref: '#/components/headers/LastModified' }
+        Cache-Control: { $ref: '#/components/headers/FeedCacheControl' }
+        Content-Disposition: { $ref: '#/components/headers/FeedContentDisposition' }
+      content:
+        'text/calendar; charset=utf-8':
+          schema: { type: string }
+    FeedHead:
+      description: The headers of GET 200, including Content-Type text/calendar with UTF-8 charset. The body is empty.
+      headers:
+        Date: { $ref: '#/components/headers/Date' }
+        ETag: { $ref: '#/components/headers/FeedETag' }
+        Last-Modified: { $ref: '#/components/headers/LastModified' }
+        Cache-Control: { $ref: '#/components/headers/FeedCacheControl' }
+        Content-Disposition: { $ref: '#/components/headers/FeedContentDisposition' }
+    FeedNotModified:
+      description: The current representation satisfies the cache validation condition.
+      headers:
+        Date: { $ref: '#/components/headers/Date' }
+        ETag: { $ref: '#/components/headers/FeedETag' }
+        Last-Modified: { $ref: '#/components/headers/LastModified' }
+        Cache-Control: { $ref: '#/components/headers/FeedCacheControl' }
+    FeedNotFound:
+      description: Malformed, unknown or revoked token.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+    FeedPreconditionFailed:
+      description: Token is valid and the If-Match or If-Unmodified-Since precondition failed.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+    FeedRateLimited:
+      description: Feed rate limit exceeded.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+    FeedUnavailable:
+      description: Feed temporarily unavailable.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+  schemas:
+    ResourceId:
+      type: string
+      format: uuid
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      description: Immutable lowercase UUIDv4 generated by the server.
+    ExternalId:
+      type: string
+      minLength: 1
+      maxLength: 255
+      pattern: '^[^\u0000-\u001F\u007F]+$'
+      description: Case-sensitive opaque identifier. The service preserves the exact submitted string.
+    Revision:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 9007199254740991
+    JCalName:
+      type: string
+      pattern: '^[a-z][a-z0-9-]*$'
+    JCalParameters:
+      type: object
+      propertyNames:
+        $ref: '#/components/schemas/JCalName'
+      additionalProperties:
+        oneOf:
+          - type: string
+          - type: array
+            minItems: 1
+            items: { type: string }
+      description: The tuple value type represents the VALUE parameter.
+    JCalValue:
+      description: Apply the grammar and fixtures in technical-spec.md for the named property and value type.
+      type: [string, number, array, object]
+    JCalProperty:
+      type: array
+      minItems: 4
+      prefixItems:
+        - $ref: '#/components/schemas/JCalName'
+        - $ref: '#/components/schemas/JCalParameters'
+        - enum: [text, uri, cal-address, integer, float, date, date-time, duration, period, recur, utc-offset, unknown]
+      items: { $ref: '#/components/schemas/JCalValue' }
+    JCalProperties:
+      type: array
+      items: { $ref: '#/components/schemas/JCalProperty' }
+    VEvent:
+      type: array
+      minItems: 3
+      prefixItems:
+        - const: vevent
+        - $ref: '#/components/schemas/JCalProperties'
+        - type: array
+          items: { $ref: '#/components/schemas/VAlarm' }
+      items: false
+    VAlarm:
+      type: array
+      minItems: 3
+      prefixItems:
+        - const: valarm
+        - $ref: '#/components/schemas/JCalProperties'
+        - type: array
+          maxItems: 0
+      items: false
+    VTimezone:
+      type: array
+      minItems: 3
+      prefixItems:
+        - const: vtimezone
+        - $ref: '#/components/schemas/JCalProperties'
+        - type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/Observance' }
+      items: false
+    Observance:
+      type: array
+      minItems: 3
+      prefixItems:
+        - enum: [standard, daylight]
+        - $ref: '#/components/schemas/JCalProperties'
+        - type: array
+          maxItems: 0
+      items: false
+    TimezoneList:
+      type: array
+      items: { $ref: '#/components/schemas/VTimezone' }
+    MetadataWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        properties: { $ref: '#/components/schemas/JCalProperties' }
+        timezones: { $ref: '#/components/schemas/TimezoneList' }
+    MetadataPatch:
+      allOf:
+        - $ref: '#/components/schemas/MetadataWrite'
+        - minProperties: 1
+    Metadata:
+      type: object
+      required: [properties, timezones]
+      properties:
+        properties: { $ref: '#/components/schemas/JCalProperties' }
+        timezones: { $ref: '#/components/schemas/TimezoneList' }
+    CalendarCreate:
+      type: object
+      additionalProperties: false
+      required: [external_id]
+      properties:
+        external_id: { $ref: '#/components/schemas/ExternalId' }
+        metadata: { $ref: '#/components/schemas/MetadataWrite' }
+    CalendarPatch:
+      type: object
+      additionalProperties: false
+      required: [metadata]
+      properties:
+        metadata: { $ref: '#/components/schemas/MetadataPatch' }
+    Calendar:
+      type: object
+      required: [id, external_id, metadata, revision, created_at, updated_at]
+      properties:
+        id: { $ref: '#/components/schemas/ResourceId' }
+        external_id: { $ref: '#/components/schemas/ExternalId' }
+        metadata: { $ref: '#/components/schemas/Metadata' }
+        revision: { $ref: '#/components/schemas/Revision' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    CalendarWithFeed:
+      allOf:
+        - $ref: '#/components/schemas/Calendar'
+        - type: object
+          required: [feed_url]
+          properties:
+            feed_url:
+              type: string
+              format: uri
+              pattern: '^https://'
+    CalendarPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Calendar' }
+        next_cursor: { type: string, minLength: 1 }
+    EventWrite:
+      type: object
+      additionalProperties: false
+      required: [component]
+      properties:
+        component:
+          $ref: '#/components/schemas/VEvent'
+          description: VEVENT tuple with UID, DTSTART and producer-managed properties.
+    EventPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        properties:
+          type: object
+          minProperties: 1
+          propertyNames:
+            allOf:
+              - $ref: '#/components/schemas/JCalName'
+              - not: { enum: [uid, recurrence-id, dtstamp, created, last-modified, sequence] }
+          additionalProperties:
+            $ref: '#/components/schemas/JCalProperties'
+          description: Each tuple name must match its group key. An empty array removes the group.
+        alarms:
+          type: array
+          items: { $ref: '#/components/schemas/VAlarm' }
+    Event:
+      type: object
+      required: [id, calendar_id, component, created_at, updated_at]
+      properties:
+        id: { $ref: '#/components/schemas/ResourceId' }
+        calendar_id: { $ref: '#/components/schemas/ResourceId' }
+        component:
+          $ref: '#/components/schemas/VEvent'
+          description: VEVENT with DTSTART, UID, DTSTAMP, CREATED, LAST-MODIFIED and SEQUENCE.
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    EventPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Event' }
+        next_cursor: { type: string, minLength: 1 }
+    BatchWrite:
+      type: object
+      additionalProperties: false
+      required: [events]
+      properties:
+        events:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/EventWrite' }
+    SnapshotWrite:
+      type: object
+      additionalProperties: false
+      required: [events]
+      properties:
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/EventWrite' }
+    BatchResult:
+      type: object
+      required: [revision, items]
+      properties:
+        revision: { $ref: '#/components/schemas/Revision' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Event' }
+    SnapshotResult:
+      type: object
+      required: [revision, event_count]
+      properties:
+        revision: { $ref: '#/components/schemas/Revision' }
+        event_count: { type: integer, minimum: 0 }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Stable URN of the form urn:icsd:problem:<code>.
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        code:
+          type: string
+          description: Stable error code. Producers can handle either the code or the HTTP status.
+          pattern: '^[a-z][a-z0-9_]*$'
+        detail: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [pointer, code]
+            properties:
+              pointer:
+                type: string
+                description: JSON Pointer trong request body.
+              code: { type: string }
+              detail: { type: string }
+      examples:
+        - type: 'urn:icsd:problem:unsupported_calendar_data'
+          title: Calendar data outside the v1 profile
+          status: 422
+          code: unsupported_calendar_data
+          errors:
+            - pointer: /events/0/component/2/0
+              code: unsupported_alarm_action

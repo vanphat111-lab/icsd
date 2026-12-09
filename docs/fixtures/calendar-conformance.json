@@ -1,0 +1,1053 @@
+{
+  "description": "Draft API and ICS conformance cases. Join each icsLines array with CRLF and add one terminal CRLF. Expected API statuses and pointers apply to the draft service.",
+  "assumedState": {
+    "clock": "2026-12-09T08:00:00Z",
+    "credentials": "Valid producer and correct revision",
+    "calendar": "An existing empty calendar with empty metadata lists unless calendarMetadata is supplied. An existing event is assumed for patchEvent."
+  },
+  "accepted": [
+    {
+      "id": "all-day",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "all-day@example.test"],
+            ["dtstart", {}, "date", "2026-12-10"],
+            ["dtend", {}, "date", "2026-12-11"],
+            ["summary", {"language": "vi"}, "text", "Lịch thực hành"],
+            ["categories", {}, "text", "Đào tạo", "Thực hành"]
+          ],
+          [
+            [
+              "valarm",
+              [
+                ["action", {}, "text", "DISPLAY"],
+                ["trigger", {}, "duration", "-PT15M"],
+                ["description", {}, "text", "Sắp đến giờ học"]
+              ],
+              []
+            ]
+          ]
+        ]
+      },
+      "expected": {
+        "status": 201,
+        "icsLines": [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//icsd//EN",
+          "CALSCALE:GREGORIAN",
+          "BEGIN:VEVENT",
+          "CATEGORIES:Đào tạo,Thực hành",
+          "CREATED:20261209T080000Z",
+          "DTEND;VALUE=DATE:20261211",
+          "DTSTAMP:20261209T080000Z",
+          "DTSTART;VALUE=DATE:20261210",
+          "LAST-MODIFIED:20261209T080000Z",
+          "SEQUENCE:0",
+          "SUMMARY;LANGUAGE=vi:Lịch thực hành",
+          "UID:all-day@example.test",
+          "BEGIN:VALARM",
+          "ACTION:DISPLAY",
+          "DESCRIPTION:Sắp đến giờ học",
+          "TRIGGER:-PT15M",
+          "END:VALARM",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ],
+        "semantics": {
+          "events": 1,
+          "start": "2026-12-10",
+          "exclusiveEnd": "2026-12-11",
+          "alarm": "-PT15M"
+        }
+      }
+    },
+    {
+      "id": "escaping-and-utf8-fold",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "escaping@example.test"],
+            ["dtstart", {}, "date-time", "2026-12-10T08:00:00Z"],
+            ["attendee", {"cn": "Nguyễn, \"An\" ^\nLab"}, "cal-address", "mailto:student@example.test"],
+            ["description", {}, "text", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxé,;\\\nHọc tiếp"],
+            ["x-example", {}, "unknown", "raw\\,text;value"]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 201,
+        "icsLines": [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//icsd//EN",
+          "CALSCALE:GREGORIAN",
+          "BEGIN:VEVENT",
+          "ATTENDEE;CN=\"Nguyễn, ^'An^' ^^^nLab\":mailto:student@example.test",
+          "CREATED:20261209T080000Z",
+          "DESCRIPTION:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          " é\\,\\;\\\\\\nHọc tiếp",
+          "DTSTAMP:20261209T080000Z",
+          "DTSTART:20261210T080000Z",
+          "LAST-MODIFIED:20261209T080000Z",
+          "SEQUENCE:0",
+          "UID:escaping@example.test",
+          "X-EXAMPLE:raw\\,text;value",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ],
+        "semantics": {
+          "events": 1,
+          "utcStart": "2026-12-10T08:00:00Z",
+          "commonName": "Nguyễn, \"An\" ^\nLab",
+          "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxé,;\\\nHọc tiếp",
+          "opaqueExtension": "raw\\,text;value"
+        }
+      }
+    },
+    {
+      "id": "floating",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "floating@example.test"],
+            ["dtstart", {}, "date-time", "2026-12-10T08:00:00"]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 201,
+        "icsLines": [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//icsd//EN",
+          "CALSCALE:GREGORIAN",
+          "BEGIN:VEVENT",
+          "CREATED:20261209T080000Z",
+          "DTSTAMP:20261209T080000Z",
+          "DTSTART:20261210T080000",
+          "LAST-MODIFIED:20261209T080000Z",
+          "SEQUENCE:0",
+          "UID:floating@example.test",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ],
+        "semantics": {
+          "events": 1,
+          "floatingStart": "2026-12-10T08:00:00"
+        }
+      }
+    },
+    {
+      "id": "empty-snapshot",
+      "operationId": "replaceEvents",
+      "request": {
+        "events": []
+      },
+      "expected": {
+        "status": 200,
+        "icsLines": [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//icsd//EN",
+          "CALSCALE:GREGORIAN",
+          "BEGIN:VTIMEZONE",
+          "TZID:icsd-empty",
+          "BEGIN:STANDARD",
+          "DTSTART:19700101T000000",
+          "TZOFFSETFROM:+0000",
+          "TZOFFSETTO:+0000",
+          "END:STANDARD",
+          "END:VTIMEZONE",
+          "END:VCALENDAR"
+        ],
+        "semantics": {
+          "events": 0,
+          "utcOffset": "+00:00"
+        }
+      }
+    },
+    {
+      "id": "recurrence-and-dst",
+      "operationId": "replaceEvents",
+      "calendarMetadata": {
+        "properties": [],
+        "timezones": [
+          [
+            "vtimezone",
+            [
+              ["tzid", {}, "text", "America/New_York"]
+            ],
+            [
+              [
+                "standard",
+                [
+                  ["dtstart", {}, "date-time", "2007-11-04T02:00:00"],
+                  ["tzoffsetfrom", {}, "utc-offset", "-04:00"],
+                  ["tzoffsetto", {}, "utc-offset", "-05:00"],
+                  ["rrule", {}, "recur", {"freq": "YEARLY", "byday": ["1SU"], "bymonth": [11]}]
+                ],
+                []
+              ],
+              [
+                "daylight",
+                [
+                  ["dtstart", {}, "date-time", "2007-03-11T02:00:00"],
+                  ["tzoffsetfrom", {}, "utc-offset", "-05:00"],
+                  ["tzoffsetto", {}, "utc-offset", "-04:00"],
+                  ["rrule", {}, "recur", {"freq": "YEARLY", "byday": ["2SU"], "bymonth": [3]}]
+                ],
+                []
+              ]
+            ]
+          ]
+        ]
+      },
+      "request": {
+        "events": [
+          {
+            "component": [
+              "vevent",
+              [
+                ["uid", {}, "text", "weekly@example.test"],
+                ["dtstart", {"tzid": "America/New_York"}, "date-time", "2026-03-15T04:00:00"],
+                ["duration", {}, "duration", "PT1H"],
+                ["recurrence-id", {"tzid": "America/New_York"}, "date-time", "2026-03-15T02:30:00"]
+              ],
+              []
+            ]
+          },
+          {
+            "component": [
+              "vevent",
+              [
+                ["uid", {}, "text", "weekly@example.test"],
+                ["dtstart", {"tzid": "America/New_York"}, "date-time", "2026-03-01T02:30:00"],
+                ["duration", {}, "duration", "PT1H"],
+                ["rrule", {}, "recur", {"freq": "WEEKLY", "count": 4}],
+                ["exdate", {"tzid": "America/New_York"}, "date-time", "2026-03-01T02:30:00", "2026-03-22T02:30:00"],
+                ["rdate", {"tzid": "America/New_York"}, "period", ["2026-03-29T02:30:00", "PT2H"]]
+              ],
+              []
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": 200,
+        "icsLines": [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//icsd//EN",
+          "CALSCALE:GREGORIAN",
+          "BEGIN:VTIMEZONE",
+          "TZID:America/New_York",
+          "BEGIN:STANDARD",
+          "DTSTART:20071104T020000",
+          "RRULE:FREQ=YEARLY;BYDAY=1SU;BYMONTH=11",
+          "TZOFFSETFROM:-0400",
+          "TZOFFSETTO:-0500",
+          "END:STANDARD",
+          "BEGIN:DAYLIGHT",
+          "DTSTART:20070311T020000",
+          "RRULE:FREQ=YEARLY;BYDAY=2SU;BYMONTH=3",
+          "TZOFFSETFROM:-0500",
+          "TZOFFSETTO:-0400",
+          "END:DAYLIGHT",
+          "END:VTIMEZONE",
+          "BEGIN:VEVENT",
+          "CREATED:20261209T080000Z",
+          "DTSTAMP:20261209T080000Z",
+          "DTSTART;TZID=America/New_York:20260301T023000",
+          "DURATION:PT1H",
+          "EXDATE;TZID=America/New_York:20260301T023000,20260322T023000",
+          "LAST-MODIFIED:20261209T080000Z",
+          "RDATE;TZID=America/New_York;VALUE=PERIOD:20260329T023000/PT2H",
+          "RRULE:FREQ=WEEKLY;COUNT=4",
+          "SEQUENCE:0",
+          "UID:weekly@example.test",
+          "END:VEVENT",
+          "BEGIN:VEVENT",
+          "CREATED:20261209T080000Z",
+          "DTSTAMP:20261209T080000Z",
+          "DTSTART;TZID=America/New_York:20260315T040000",
+          "DURATION:PT1H",
+          "LAST-MODIFIED:20261209T080000Z",
+          "RECURRENCE-ID;TZID=America/New_York:20260315T023000",
+          "SEQUENCE:0",
+          "UID:weekly@example.test",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ],
+        "semantics": {
+          "events": 2,
+          "expectedOccurrenceStarts": [
+            "2026-03-15T04:00:00-04:00",
+            "2026-03-29T02:30:00-04:00"
+          ],
+          "overrideRecurrenceId": "2026-03-15T02:30:00",
+          "durationOnMarch29": "PT2H"
+        }
+      }
+    },
+    {
+      "id": "explicit-dst-gap-and-overlap",
+      "operationId": "replaceEvents",
+      "calendarMetadata": {
+        "properties": [],
+        "timezones": [
+          [
+            "vtimezone",
+            [
+              ["tzid", {}, "text", "America/New_York"]
+            ],
+            [
+              [
+                "standard",
+                [
+                  ["dtstart", {}, "date-time", "2007-11-04T02:00:00"],
+                  ["tzoffsetfrom", {}, "utc-offset", "-04:00"],
+                  ["tzoffsetto", {}, "utc-offset", "-05:00"],
+                  ["rrule", {}, "recur", {"freq": "YEARLY", "byday": ["1SU"], "bymonth": [11]}]
+                ],
+                []
+              ],
+              [
+                "daylight",
+                [
+                  ["dtstart", {}, "date-time", "2007-03-11T02:00:00"],
+                  ["tzoffsetfrom", {}, "utc-offset", "-05:00"],
+                  ["tzoffsetto", {}, "utc-offset", "-04:00"],
+                  ["rrule", {}, "recur", {"freq": "YEARLY", "byday": ["2SU"], "bymonth": [3]}]
+                ],
+                []
+              ]
+            ]
+          ]
+        ]
+      },
+      "request": {
+        "events": [
+          {
+            "component": [
+              "vevent",
+              [
+                ["uid", {}, "text", "gap@example.test"],
+                ["dtstart", {"tzid": "America/New_York"}, "date-time", "2026-03-08T02:30:00"]
+              ],
+              []
+            ]
+          },
+          {
+            "component": [
+              "vevent",
+              [
+                ["uid", {}, "text", "overlap@example.test"],
+                ["dtstart", {"tzid": "America/New_York"}, "date-time", "2026-11-01T01:30:00"]
+              ],
+              []
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": 200,
+        "icsLines": [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//icsd//EN",
+          "CALSCALE:GREGORIAN",
+          "BEGIN:VTIMEZONE",
+          "TZID:America/New_York",
+          "BEGIN:STANDARD",
+          "DTSTART:20071104T020000",
+          "RRULE:FREQ=YEARLY;BYDAY=1SU;BYMONTH=11",
+          "TZOFFSETFROM:-0400",
+          "TZOFFSETTO:-0500",
+          "END:STANDARD",
+          "BEGIN:DAYLIGHT",
+          "DTSTART:20070311T020000",
+          "RRULE:FREQ=YEARLY;BYDAY=2SU;BYMONTH=3",
+          "TZOFFSETFROM:-0500",
+          "TZOFFSETTO:-0400",
+          "END:DAYLIGHT",
+          "END:VTIMEZONE",
+          "BEGIN:VEVENT",
+          "CREATED:20261209T080000Z",
+          "DTSTAMP:20261209T080000Z",
+          "DTSTART;TZID=America/New_York:20260308T023000",
+          "LAST-MODIFIED:20261209T080000Z",
+          "SEQUENCE:0",
+          "UID:gap@example.test",
+          "END:VEVENT",
+          "BEGIN:VEVENT",
+          "CREATED:20261209T080000Z",
+          "DTSTAMP:20261209T080000Z",
+          "DTSTART;TZID=America/New_York:20261101T013000",
+          "LAST-MODIFIED:20261209T080000Z",
+          "SEQUENCE:0",
+          "UID:overlap@example.test",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ],
+        "semantics": {
+          "events": 2,
+          "gapUtc": "2026-03-08T07:30:00Z",
+          "overlapUtc": "2026-11-01T05:30:00Z"
+        }
+      }
+    },
+    {
+      "id": "producer-defined-timezone",
+      "operationId": "createEvent",
+      "calendarMetadata": {
+        "properties": [],
+        "timezones": [
+          [
+            "vtimezone",
+            [
+              ["tzid", {}, "text", "Example/Fixed-0545"]
+            ],
+            [
+              [
+                "standard",
+                [
+                  ["dtstart", {}, "date-time", "1970-01-01T00:00:00"],
+                  ["tzoffsetfrom", {}, "utc-offset", "+05:45"],
+                  ["tzoffsetto", {}, "utc-offset", "+05:45"]
+                ],
+                []
+              ]
+            ]
+          ]
+        ]
+      },
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "custom-zone@example.test"],
+            ["dtstart", {"tzid": "Example/Fixed-0545"}, "date-time", "2026-12-10T08:00:00"]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 201,
+        "icsLines": [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//icsd//EN",
+          "CALSCALE:GREGORIAN",
+          "BEGIN:VTIMEZONE",
+          "TZID:Example/Fixed-0545",
+          "BEGIN:STANDARD",
+          "DTSTART:19700101T000000",
+          "TZOFFSETFROM:+0545",
+          "TZOFFSETTO:+0545",
+          "END:STANDARD",
+          "END:VTIMEZONE",
+          "BEGIN:VEVENT",
+          "CREATED:20261209T080000Z",
+          "DTSTAMP:20261209T080000Z",
+          "DTSTART;TZID=Example/Fixed-0545:20261210T080000",
+          "LAST-MODIFIED:20261209T080000Z",
+          "SEQUENCE:0",
+          "UID:custom-zone@example.test",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ],
+        "semantics": {
+          "events": 1,
+          "utcStart": "2026-12-10T02:15:00Z",
+          "utcOffset": "+05:45"
+        }
+      }
+    },
+    {
+      "id": "rrule-count-skips-dst-gap",
+      "operationId": "replaceEvents",
+      "calendarMetadata": {
+        "properties": [],
+        "timezones": [
+          [
+            "vtimezone",
+            [
+              ["tzid", {}, "text", "America/New_York"]
+            ],
+            [
+              [
+                "standard",
+                [
+                  ["dtstart", {}, "date-time", "2007-11-04T02:00:00"],
+                  ["tzoffsetfrom", {}, "utc-offset", "-04:00"],
+                  ["tzoffsetto", {}, "utc-offset", "-05:00"],
+                  ["rrule", {}, "recur", {"freq": "YEARLY", "byday": ["1SU"], "bymonth": [11]}]
+                ],
+                []
+              ],
+              [
+                "daylight",
+                [
+                  ["dtstart", {}, "date-time", "2007-03-11T02:00:00"],
+                  ["tzoffsetfrom", {}, "utc-offset", "-05:00"],
+                  ["tzoffsetto", {}, "utc-offset", "-04:00"],
+                  ["rrule", {}, "recur", {"freq": "YEARLY", "byday": ["2SU"], "bymonth": [3]}]
+                ],
+                []
+              ]
+            ]
+          ]
+        ]
+      },
+      "request": {
+        "events": [
+          {
+            "component": [
+              "vevent",
+              [
+                ["uid", {}, "text", "weekly@example.test"],
+                ["dtstart", {"tzid": "America/New_York"}, "date-time", "2026-03-01T02:30:00"],
+                ["duration", {}, "duration", "PT1H"],
+                ["rrule", {}, "recur", {"freq": "WEEKLY", "count": 4}]
+              ],
+              []
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": 200,
+        "icsLines": [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//icsd//EN",
+          "CALSCALE:GREGORIAN",
+          "BEGIN:VTIMEZONE",
+          "TZID:America/New_York",
+          "BEGIN:STANDARD",
+          "DTSTART:20071104T020000",
+          "RRULE:FREQ=YEARLY;BYDAY=1SU;BYMONTH=11",
+          "TZOFFSETFROM:-0400",
+          "TZOFFSETTO:-0500",
+          "END:STANDARD",
+          "BEGIN:DAYLIGHT",
+          "DTSTART:20070311T020000",
+          "RRULE:FREQ=YEARLY;BYDAY=2SU;BYMONTH=3",
+          "TZOFFSETFROM:-0500",
+          "TZOFFSETTO:-0400",
+          "END:DAYLIGHT",
+          "END:VTIMEZONE",
+          "BEGIN:VEVENT",
+          "CREATED:20261209T080000Z",
+          "DTSTAMP:20261209T080000Z",
+          "DTSTART;TZID=America/New_York:20260301T023000",
+          "DURATION:PT1H",
+          "LAST-MODIFIED:20261209T080000Z",
+          "RRULE:FREQ=WEEKLY;COUNT=4",
+          "SEQUENCE:0",
+          "UID:weekly@example.test",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ],
+        "semantics": {
+          "events": 1,
+          "expectedOccurrenceStarts": [
+            "2026-03-01T02:30:00-05:00",
+            "2026-03-15T02:30:00-04:00",
+            "2026-03-22T02:30:00-04:00",
+            "2026-03-29T02:30:00-04:00"
+          ]
+        }
+      }
+    }
+  ],
+  "equivalent": [
+    {
+      "id": "singleton-parameter-and-property-order",
+      "baseline": "all-day",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["categories", {}, "text", "Đào tạo", "Thực hành"],
+            ["summary", {"language": ["vi"]}, "text", "Lịch thực hành"],
+            ["dtend", {}, "date", "2026-12-11"],
+            ["dtstart", {}, "date", "2026-12-10"],
+            ["uid", {}, "text", "all-day@example.test"]
+          ],
+          [
+            [
+              "valarm",
+              [
+                ["action", {}, "text", "DISPLAY"],
+                ["trigger", {}, "duration", "-PT15M"],
+                ["description", {}, "text", "Sắp đến giờ học"]
+              ],
+              []
+            ]
+          ]
+        ]
+      },
+      "expected": {
+        "sameCanonicalContent": true,
+        "sameIcsBytes": true
+      }
+    },
+    {
+      "id": "snapshot-order-and-rule-defaults",
+      "baseline": "recurrence-and-dst",
+      "request": {
+        "events": [
+          {
+            "component": [
+              "vevent",
+              [
+                ["uid", {}, "text", "weekly@example.test"],
+                ["dtstart", {"tzid": "America/New_York"}, "date-time", "2026-03-01T02:30:00"],
+                ["duration", {}, "duration", "PT1H"],
+                ["rrule", {}, "recur", {"wkst": "MO", "interval": 1, "count": 4, "freq": "WEEKLY"}],
+                ["exdate", {"tzid": "America/New_York"}, "date-time", "2026-03-01T02:30:00", "2026-03-22T02:30:00"],
+                ["rdate", {"tzid": "America/New_York"}, "period", ["2026-03-29T02:30:00", "PT2H"]]
+              ],
+              []
+            ]
+          },
+          {
+            "component": [
+              "vevent",
+              [
+                ["uid", {}, "text", "weekly@example.test"],
+                ["dtstart", {"tzid": "America/New_York"}, "date-time", "2026-03-15T04:00:00"],
+                ["duration", {}, "duration", "PT1H"],
+                ["recurrence-id", {"tzid": "America/New_York"}, "date-time", "2026-03-15T02:30:00"]
+              ],
+              []
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "sameCanonicalContent": true,
+        "sameIcsBytes": true
+      }
+    }
+  ],
+  "rejected": [
+    {
+      "id": "wrong-component",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vtodo",
+          [],
+          []
+        ]
+      },
+      "expected": {
+        "status": 400,
+        "code": "invalid_request",
+        "pointer": "/component/0"
+      }
+    },
+    {
+      "id": "missing-properties",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [],
+          []
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/component/1"
+      }
+    },
+    {
+      "id": "numeric-date",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "invalid@example.test"],
+            ["dtstart", {}, "date", 42]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/component/1/1/3"
+      }
+    },
+    {
+      "id": "multi-value-summary",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "invalid@example.test"],
+            ["dtstart", {}, "date", "2026-12-10"],
+            ["summary", {}, "text", "One", "Two"]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/component/1/2"
+      }
+    },
+    {
+      "id": "duplicate-summary",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "invalid@example.test"],
+            ["dtstart", {}, "date", "2026-12-10"],
+            ["summary", {}, "text", "One"],
+            ["summary", {}, "text", "Two"]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/component/1/3"
+      }
+    },
+    {
+      "id": "singleton-parameter-array",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "all-day@example.test"],
+            ["dtstart", {}, "date", "2026-12-10"],
+            ["dtend", {}, "date", "2026-12-11"],
+            ["summary", {"language": ["vi", "en"]}, "text", "Lịch thực hành"],
+            ["categories", {}, "text", "Đào tạo", "Thực hành"]
+          ],
+          [
+            [
+              "valarm",
+              [
+                ["action", {}, "text", "DISPLAY"],
+                ["trigger", {}, "duration", "-PT15M"],
+                ["description", {}, "text", "Sắp đến giờ học"]
+              ],
+              []
+            ]
+          ]
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/component/1/3/1/language"
+      }
+    },
+    {
+      "id": "value-in-parameter-map",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "invalid@example.test"],
+            ["dtstart", {"value": "DATE"}, "date", "2026-12-10"]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/component/1/1/1/value"
+      }
+    },
+    {
+      "id": "equal-date-end",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "invalid@example.test"],
+            ["dtstart", {}, "date", "2026-12-10"],
+            ["dtend", {}, "date", "2026-12-10"]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/component/1/2"
+      }
+    },
+    {
+      "id": "numeric-offset-datetime",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "invalid@example.test"],
+            ["dtstart", {}, "date-time", "2026-12-10T08:00:00+07:00"]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/component/1/1/3"
+      }
+    },
+    {
+      "id": "missing-timezone",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "gap@example.test"],
+            ["dtstart", {"tzid": "America/New_York"}, "date-time", "2026-03-08T02:30:00"]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/component/1/1/1/tzid"
+      }
+    },
+    {
+      "id": "orphan-override",
+      "operationId": "replaceEvents",
+      "calendarMetadata": {
+        "properties": [],
+        "timezones": [
+          [
+            "vtimezone",
+            [
+              ["tzid", {}, "text", "America/New_York"]
+            ],
+            [
+              [
+                "standard",
+                [
+                  ["dtstart", {}, "date-time", "2007-11-04T02:00:00"],
+                  ["tzoffsetfrom", {}, "utc-offset", "-04:00"],
+                  ["tzoffsetto", {}, "utc-offset", "-05:00"],
+                  ["rrule", {}, "recur", {"freq": "YEARLY", "byday": ["1SU"], "bymonth": [11]}]
+                ],
+                []
+              ],
+              [
+                "daylight",
+                [
+                  ["dtstart", {}, "date-time", "2007-03-11T02:00:00"],
+                  ["tzoffsetfrom", {}, "utc-offset", "-05:00"],
+                  ["tzoffsetto", {}, "utc-offset", "-04:00"],
+                  ["rrule", {}, "recur", {"freq": "YEARLY", "byday": ["2SU"], "bymonth": [3]}]
+                ],
+                []
+              ]
+            ]
+          ]
+        ]
+      },
+      "request": {
+        "events": [
+          {
+            "component": [
+              "vevent",
+              [
+                ["uid", {}, "text", "weekly@example.test"],
+                ["dtstart", {"tzid": "America/New_York"}, "date-time", "2026-03-15T04:00:00"],
+                ["duration", {}, "duration", "PT1H"],
+                ["recurrence-id", {"tzid": "America/New_York"}, "date-time", "2026-03-15T02:30:00"]
+              ],
+              []
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/events/0/component/1/3"
+      }
+    },
+    {
+      "id": "email-alarm",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "invalid@example.test"],
+            ["dtstart", {}, "date", "2026-12-10"]
+          ],
+          [
+            [
+              "valarm",
+              [
+                ["action", {}, "text", "EMAIL"],
+                ["trigger", {}, "duration", "-PT15M"],
+                ["description", {}, "text", "Reminder"],
+                ["summary", {}, "text", "Reminder"],
+                ["attendee", {}, "cal-address", "mailto:student@example.test"]
+              ],
+              []
+            ]
+          ]
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "unsupported_calendar_data",
+        "pointer": "/component/2/0/1/0"
+      }
+    },
+    {
+      "id": "raw-newline-extension",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "invalid@example.test"],
+            ["dtstart", {}, "date", "2026-12-10"],
+            ["x-example", {}, "unknown", "line one\nline two"]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/component/1/2/3"
+      }
+    },
+    {
+      "id": "snapshot-identity-duplicate",
+      "operationId": "replaceEvents",
+      "request": {
+        "events": [
+          {
+            "component": [
+              "vevent",
+              [
+                ["uid", {}, "text", "all-day@example.test"],
+                ["dtstart", {}, "date", "2026-12-10"],
+                ["dtend", {}, "date", "2026-12-11"],
+                ["summary", {"language": "vi"}, "text", "Lịch thực hành"],
+                ["categories", {}, "text", "Đào tạo", "Thực hành"]
+              ],
+              [
+                [
+                  "valarm",
+                  [
+                    ["action", {}, "text", "DISPLAY"],
+                    ["trigger", {}, "duration", "-PT15M"],
+                    ["description", {}, "text", "Sắp đến giờ học"]
+                  ],
+                  []
+                ]
+              ]
+            ]
+          },
+          {
+            "component": [
+              "vevent",
+              [
+                ["uid", {}, "text", "all-day@example.test"],
+                ["dtstart", {}, "date", "2026-12-10"],
+                ["dtend", {}, "date", "2026-12-11"],
+                ["summary", {"language": "vi"}, "text", "Lịch thực hành"],
+                ["categories", {}, "text", "Đào tạo", "Thực hành"]
+              ],
+              [
+                [
+                  "valarm",
+                  [
+                    ["action", {}, "text", "DISPLAY"],
+                    ["trigger", {}, "duration", "-PT15M"],
+                    ["description", {}, "text", "Sắp đến giờ học"]
+                  ],
+                  []
+                ]
+              ]
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/events/1/component/1/0"
+      }
+    },
+    {
+      "id": "patch-name-mismatch",
+      "operationId": "patchEvent",
+      "request": {
+        "properties": {
+          "summary": [
+            ["location", {}, "text", "Room 1"]
+          ]
+        }
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/properties/summary/0/0"
+      }
+    },
+    {
+      "id": "dtend-and-duration",
+      "operationId": "createEvent",
+      "request": {
+        "component": [
+          "vevent",
+          [
+            ["uid", {}, "text", "clashing-end@example.test"],
+            ["dtstart", {}, "date", "2026-12-10"],
+            ["dtend", {}, "date", "2026-12-11"],
+            ["duration", {}, "duration", "P1D"]
+          ],
+          []
+        ]
+      },
+      "expected": {
+        "status": 422,
+        "code": "invalid_calendar_data",
+        "pointer": "/component/1"
+      }
+    }
+  ]
+}

@@ -15,6 +15,7 @@ import (
 type conformanceFixture struct {
 	ID          string          `json:"id"`
 	OperationID string          `json:"operationId"`
+	Metadata    json.RawMessage `json:"calendarMetadata"`
 	Baseline    string          `json:"baseline"`
 	Request     json.RawMessage `json:"request"`
 	Expected    struct {

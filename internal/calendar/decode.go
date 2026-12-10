@@ -32,44 +32,58 @@ type inputProperty struct {
 type inputComponent struct {
 	properties []inputProperty
 	children   []inputComponent
+	tag        string
 }
 
 // DecodeEvent validates the JSON envelope, jCal tuple syntax and event profile.
 func DecodeEvent(data []byte) (Event, error) {
+	value, err := DecodeJSON(data)
+	if err != nil {
+		return Event{}, err
+	}
+	return ParseEvent(value, Metadata{}, "")
+}
+
+// DecodeJSON reads one JSON value and rejects duplicate keys and invalid Unicode.
+func DecodeJSON(data []byte) (any, error) {
 	if !utf8.Valid(data) || !validUnicodeEscapes(data) {
-		return Event{}, invalidRequest("", "JSON must contain valid Unicode")
+		return nil, invalidRequest("", "JSON must contain valid Unicode")
 	}
 
 	// Apply encoding/json's nesting limit before walking object keys.
 	if !json.Valid(data) {
-		return Event{}, invalidRequest("", "invalid JSON")
+		return nil, invalidRequest("", "invalid JSON")
 	}
 
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	decoded, err := readJSON(decoder, nil)
 	if err != nil {
-		return Event{}, err
+		return nil, err
 	}
 	if _, err := decoder.Token(); err != io.EOF {
-		return Event{}, invalidRequest("", "expected one JSON value")
+		return nil, invalidRequest("", "expected one JSON value")
 	}
+	return decoded, nil
+}
 
-	envelope, ok := decoded.(map[string]any)
+// ParseEvent validates an event envelope against the supplied calendar metadata.
+func ParseEvent(value any, metadata Metadata, pointer string) (Event, error) {
+	envelope, ok := value.(map[string]any)
 	if !ok {
-		return Event{}, invalidRequest("", "expected an event object")
+		return Event{}, invalidRequest(pointer, "expected an event object")
 	}
 	for _, key := range sortedKeys(envelope) {
 		if key != "component" {
-			return Event{}, invalidRequest(pointerKey("", key), "unknown event field")
+			return Event{}, invalidRequest(pointerKey(pointer, key), "unknown event field")
 		}
 	}
-
-	component, err := decodeComponent(envelope["component"], "vevent", "/component")
+	pointer += "/component"
+	component, err := decodeComponent(envelope["component"], "vevent", pointer)
 	if err != nil {
 		return Event{}, err
 	}
-	return validateEvent(component)
+	return validateEvent(component, metadata, pointer)
 }
 
 func readJSON(decoder *json.Decoder, path []string) (any, error) {
@@ -161,7 +175,8 @@ func decodeComponent(value any, tag, pointer string) (inputComponent, error) {
 	if !ok || len(tuple) != 3 {
 		return inputComponent{}, invalidRequest(pointer, "expected a three-element component tuple")
 	}
-	if tuple[0] != tag {
+	matchesTag := tuple[0] == tag || tag == "observance" && (tuple[0] == "standard" || tuple[0] == "daylight")
+	if !matchesTag {
 		return inputComponent{}, invalidRequest(pointer+"/0", "expected "+tag)
 	}
 
@@ -170,11 +185,16 @@ func decodeComponent(value any, tag, pointer string) (inputComponent, error) {
 		return inputComponent{}, invalidRequest(pointer+"/1", "expected a property array")
 	}
 	children, ok := tuple[2].([]any)
-	if !ok || (tag == "valarm" && len(children) != 0) {
+	if !ok || ((tag == "valarm" || tag == "observance") && len(children) != 0) {
 		return inputComponent{}, invalidRequest(pointer+"/2", "invalid component children")
 	}
 
-	var component inputComponent
+	component := inputComponent{tag: tag}
+	if tag == "observance" && tuple[0] == "standard" {
+		component.tag = "standard"
+	} else if tag == "observance" {
+		component.tag = "daylight"
+	}
 	for i, value := range properties {
 		property, err := decodeProperty(value, pointerIndex(pointer+"/1", i))
 		if err != nil {
@@ -183,7 +203,11 @@ func decodeComponent(value any, tag, pointer string) (inputComponent, error) {
 		component.properties = append(component.properties, property)
 	}
 	for i, value := range children {
-		alarm, err := decodeComponent(value, "valarm", pointerIndex(pointer+"/2", i))
+		childTag := "valarm"
+		if tag == "vtimezone" {
+			childTag = "observance"
+		}
+		alarm, err := decodeComponent(value, childTag, pointerIndex(pointer+"/2", i))
 		if err != nil {
 			return inputComponent{}, err
 		}

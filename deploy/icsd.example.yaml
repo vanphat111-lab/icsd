@@ -1,0 +1,14 @@
+server:
+  api_host: 0.0.0.0
+  api_port: 8081
+  feed_host: 0.0.0.0
+  feed_port: 8080
+  feed_base_url: https://calendar.example.com
+database:
+  path: /data/icsd.db
+auth:
+  producers:
+    - id: example
+      enabled: true
+      keys:
+        - secret_hash: REPLACE_WITH_SHA256_DIGEST

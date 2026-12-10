@@ -21,11 +21,20 @@ Use the Go version pinned in the [quality workflow](.github/workflows/quality.ym
 | `make lint` | Validate the lint configuration and analyze the Go packages. |
 | `make test` | Run unit and integration tests, including the conformance fixtures. |
 | `make race` | Run tests with the race detector. |
+| `make coverage` | Report package coverage. |
 | `make vuln` | Scan code reachability against the Go vulnerability database. |
 | `make build` | Compile all Go packages. |
 | `make check` | Run the same six gates as CI. |
 | `make fuzz FUZZ_TIME=1m` | Exercise event decoding and ICS encoding with native Go fuzzing. Override `FUZZ_PACKAGE` and `FUZZ_TARGET` for another fuzz target. |
 | `make bench BENCH=EventFormat` | Run the calendar format benchmark and report allocations. |
+
+## Test organization
+
+Place unit tests, package integration tests, benchmarks and fuzz targets beside the source in `*_test.go` files. Prefer `package <name>_test` for exported behavior. Use `package <name>` when the test needs access to package internals.
+
+Keep fixtures and golden files in the owning package's `testdata/` directory. The [calendar fixture manifest](internal/calendar/testdata/calendar-conformance.json) is shared with the format documentation. Use `tests/integration/` for suites that test several packages together when they need their own package. Reserve `tests/e2e/` for full-system suites.
+
+Use Go's `testing` package and table-driven cases where inputs share the same assertions. Keep regular tests deterministic and isolated with fixed clocks, `t.TempDir()` for temporary databases, and local test doubles for external dependencies. Run regular tests with `go test ./...`.
 
 ## Performance work
 

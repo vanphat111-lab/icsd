@@ -16,7 +16,7 @@ BENCH_COUNT ?= 1
 BENCH_BEFORE ?= before.out
 BENCH_AFTER ?= after.out
 
-.PHONY: check tools fmt fmt-check lint test race fuzz bench bench-compare vuln build
+.PHONY: check tools fmt fmt-check lint test race coverage fuzz bench bench-compare vuln build
 
 check: fmt-check lint test race vuln build
 
@@ -49,6 +49,9 @@ test:
 
 race:
 	$(GO) test -race ./...
+
+coverage:
+	$(GO) test -cover ./...
 
 fuzz:
 	$(GO) test -run '^$$' -fuzz '^$(FUZZ_TARGET)$$' -fuzztime "$(FUZZ_TIME)" "$(FUZZ_PACKAGE)"

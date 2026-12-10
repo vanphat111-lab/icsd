@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"encoding/json"
+	"mime"
 	"net/url"
 	"regexp"
 	"slices"
@@ -40,15 +41,33 @@ type propertyRule struct {
 var textWithLanguage = propertyRule{types: []string{"text"}, parameters: []string{"language", "altrep"}}
 
 var eventRules = map[string]propertyRule{
-	"uid":         {types: []string{"text"}},
-	"dtstart":     {types: []string{"date-time", "date"}, parameters: []string{"tzid"}},
-	"dtend":       {types: []string{"date-time", "date"}, parameters: []string{"tzid"}},
-	"duration":    {types: []string{"duration"}},
-	"summary":     textWithLanguage,
-	"description": textWithLanguage,
-	"location":    textWithLanguage,
-	"categories":  {types: []string{"text"}, parameters: []string{"language"}, repeat: true, multiValue: true},
-	"attendee":    {types: []string{"cal-address"}, parameters: []string{"cn", "language"}, repeat: true},
+	"uid":           {types: []string{"text"}},
+	"dtstart":       {types: []string{"date-time", "date"}, parameters: []string{"tzid"}},
+	"dtend":         {types: []string{"date-time", "date"}, parameters: []string{"tzid"}},
+	"duration":      {types: []string{"duration"}},
+	"summary":       textWithLanguage,
+	"description":   textWithLanguage,
+	"location":      textWithLanguage,
+	"categories":    {types: []string{"text"}, parameters: []string{"language"}, repeat: true, multiValue: true},
+	"attendee":      {types: []string{"cal-address"}, parameters: []string{"cn", "language", "dir", "sent-by", "cutype", "member", "role", "partstat", "rsvp", "delegated-to", "delegated-from"}, repeat: true},
+	"organizer":     {types: []string{"cal-address"}, parameters: []string{"cn", "language", "dir", "sent-by"}},
+	"contact":       {types: []string{"text"}, parameters: []string{"language", "altrep"}, repeat: true},
+	"comment":       {types: []string{"text"}, parameters: []string{"language", "altrep"}, repeat: true},
+	"resources":     {types: []string{"text"}, parameters: []string{"language", "altrep"}, repeat: true, multiValue: true},
+	"related-to":    {types: []string{"text"}, parameters: []string{"reltype"}, repeat: true},
+	"attach":        {types: []string{"uri"}, parameters: []string{"fmttype"}, repeat: true},
+	"conference":    {types: []string{"uri"}, parameters: []string{"feature", "label"}, repeat: true},
+	"geo":           {types: []string{"float"}},
+	"url":           {types: []string{"uri"}},
+	"priority":      {types: []string{"integer"}},
+	"class":         {types: []string{"text"}},
+	"status":        {types: []string{"text"}},
+	"transp":        {types: []string{"text"}},
+	"color":         {types: []string{"text"}},
+	"recurrence-id": {types: []string{"date-time", "date"}, parameters: []string{"tzid"}},
+	"rrule":         {types: []string{"recur"}},
+	"rdate":         {types: []string{"date-time", "date", "period"}, parameters: []string{"tzid"}, repeat: true, multiValue: true},
+	"exdate":        {types: []string{"date-time", "date"}, parameters: []string{"tzid"}, repeat: true, multiValue: true},
 }
 
 var alarmRules = map[string]propertyRule{
@@ -60,12 +79,12 @@ var alarmRules = map[string]propertyRule{
 }
 
 var extensionRule = propertyRule{
-	types:  []string{"unknown", "text", "uri", "cal-address", "date", "date-time", "duration"},
+	types:  []string{"unknown", "text", "uri", "cal-address", "integer", "float", "date", "date-time", "duration", "recur", "period", "utc-offset"},
 	repeat: true,
 }
 
-func validateEvent(input inputComponent) (Event, error) {
-	const group = "/component/1"
+func validateEvent(input inputComponent, metadata Metadata, pointer string) (Event, error) {
+	group := pointer + "/1"
 	properties, index, err := validateProperties(input.properties, eventRules)
 	if err != nil {
 		return Event{}, err
@@ -86,10 +105,10 @@ func validateEvent(input inputComponent) (Event, error) {
 		return Event{}, invalidCalendar(group, "DTEND and DURATION are mutually exclusive")
 	}
 	if hasEnd {
-		if end.valueType != start.valueType || isUTC(end.values[0]) != isUTC(start.values[0]) {
+		if end.valueType != start.valueType || isUTC(end.values[0]) != isUTC(start.values[0]) || end.tzid() != start.tzid() {
 			return Event{}, invalidCalendar(end.pointer, "DTEND must use the same date or time mode as DTSTART")
 		}
-		if end.values[0] <= start.values[0] {
+		if start.tzid() == "" && end.values[0] <= start.values[0] {
 			return Event{}, invalidCalendar(end.pointer, "DTEND must be later than DTSTART")
 		}
 	}
@@ -98,9 +117,31 @@ func validateEvent(input inputComponent) (Event, error) {
 		return Event{}, invalidCalendar(duration.pointer+"/3", "event duration must be positive and DATE durations must use whole days or weeks")
 	}
 
-	event := Event{properties: properties}
+	event := Event{properties: properties, pointer: uid.pointer}
+	for i, p := range properties {
+		if id := p.tzid(); id != "" {
+			if _, ok := metadata.zones[id]; !ok {
+				return Event{}, invalidCalendar(input.properties[i].pointer+"/1/tzid", "TZID must reference a calendar timezone definition")
+			}
+		}
+	}
+	if hasEnd && start.tzid() != "" {
+		after, err := metadata.zones[start.tzid()].endsAfter(start, end)
+		if err != nil {
+			return Event{}, err
+		}
+		if !after {
+			return Event{}, invalidCalendar(end.pointer, "DTEND must be later than DTSTART")
+		}
+	}
+	if err := validateEventRecurrence(event, index); err != nil {
+		return Event{}, err
+	}
+	if recur, ok := index["recurrence-id"]; ok {
+		event.recurrencePointer = recur.pointer
+	}
 	for i, child := range input.children {
-		alarm, err := validateAlarm(child, pointerIndex("/component/2", i)+"/1", hasEnd || hasDuration)
+		alarm, err := validateAlarm(child, pointerIndex(pointer+"/2", i)+"/1", hasEnd || hasDuration)
 		if err != nil {
 			return Event{}, err
 		}
@@ -210,29 +251,43 @@ func validateProperty(input inputProperty, rule propertyRule) (property, error) 
 		if !slices.Contains(rule.parameters, name) && !isExtension(name) {
 			return property{}, unsupportedCalendar(pointer, "unsupported parameter for this property")
 		}
-		if !isExtension(name) && len(values) != 1 {
+		if !isExtension(name) && !listParameter(name) && len(values) != 1 {
 			return property{}, invalidCalendar(pointer, "parameter must contain one value")
 		}
 		for i, value := range values {
-			values[i] = normalizeNewlines(value)
-			if !allowedText(values[i], true) {
+			value = normalizeNewlines(value)
+			if !allowedText(value, true) {
 				return property{}, invalidCalendar(pointer, "parameter contains an invalid control character")
 			}
-		}
-		if err := validateParameter(name, values[0], input.valueType, pointer); err != nil {
-			return property{}, err
-		}
-		if name == "related" {
-			values[0] = strings.ToUpper(values[0])
+			if err := validateParameter(name, value, input.valueType, pointer); err != nil {
+				return property{}, err
+			}
+			if enumParameter(name) {
+				value = strings.ToUpper(value)
+			}
+			values[i] = value
 		}
 	}
 
 	for i, value := range input.values {
-		text, ok := canonicalValue(input.valueType, value)
+		text, native, ok := canonicalPropertyValue(input.name, input.valueType, value)
+		at := pointerIndex(input.pointer, i+3)
 		if !ok {
-			return property{}, invalidCalendar(pointerIndex(input.pointer, i+3), "invalid "+input.valueType+" value")
+			return property{}, invalidCalendar(at, "invalid "+input.valueType+" value")
+		}
+		if p.tzid() != "" && isUTC(firstPeriodValue(p.valueType, text)) {
+			return property{}, invalidCalendar(input.pointer+"/1/tzid", "TZID requires local time")
+		}
+		if !validPropertyValue(p.name, text) {
+			return property{}, invalidCalendar(at, "value is invalid for this property")
+		}
+		if p.name == "class" || p.name == "status" || p.name == "transp" {
+			text = strings.ToUpper(text)
 		}
 		p.values = append(p.values, text)
+		if native != nil {
+			p.native = append(p.native, native)
+		}
 	}
 	return p, nil
 }
@@ -243,18 +298,21 @@ func validateParameter(name, value, valueType, pointer string) error {
 		if strings.IndexFunc(value, func(r rune) bool { return r > 0x7f }) >= 0 || !languageTag.MatchString(value) {
 			return invalidCalendar(pointer, "invalid language tag")
 		}
-	case "altrep":
+	case "altrep", "dir", "sent-by", "member", "delegated-to", "delegated-from":
 		if !validURI(value) {
-			return invalidCalendar(pointer, "ALTREP must be an absolute URI")
+			return invalidCalendar(pointer, "parameter must contain an absolute URI")
 		}
 	case "tzid":
-		if valueType != "date-time" {
-			return invalidCalendar(pointer, "TZID requires a local DATE-TIME")
+		if (valueType != "date-time" && valueType != "period") || value == "" || !allowedText(value, false) {
+			return invalidCalendar(pointer, "TZID requires a local time")
 		}
-		return invalidCalendar(pointer, "TZID must reference a calendar timezone definition")
-	case "related":
-		if !strings.EqualFold(value, "START") && !strings.EqualFold(value, "END") {
-			return invalidCalendar(pointer, "RELATED must be START or END")
+	case "fmttype":
+		if _, _, err := mime.ParseMediaType(value); err != nil {
+			return invalidCalendar(pointer, "invalid media type")
+		}
+	default:
+		if enumParameter(name) && !validParameterEnum(name, strings.ToUpper(value)) {
+			return invalidCalendar(pointer, "invalid parameter value")
 		}
 	}
 	return nil
@@ -290,6 +348,9 @@ func canonicalValue(kind string, value any) (string, bool) {
 		return text, matchesTime(layout, text)
 	case "duration":
 		return text, durationPattern.MatchString(text)
+	case "utc-offset":
+		_, ok := offsetSeconds(text)
+		return text, ok
 	default:
 		return "", false
 	}

@@ -1,6 +1,6 @@
 services:
   icsd:
-    image: ${ICSD_IMAGE:-ghcr.io/vanphat111-lab/icsd:dev}
+    image: ${ICSD_IMAGE:-ghcr.io/vanphat111-lab/icsd:latest}
     build:
       context: .
     restart: unless-stopped

@@ -14,6 +14,8 @@ icsd là dịch vụ tự host để producer quản lý lịch qua HTTP và ph�
 
 Hành vi HTTP, định danh và tính nguyên tử là yêu cầu hợp đồng khi ảnh hưởng đến producer hoặc subscriber. Schema lưu trữ và thuật toán thuộc giai đoạn triển khai.
 
+Service hiện dùng Go `net/http` và SQLite WAL. Feed mặc định cổng 8080, Management API mặc định cổng 8081 trên loopback. [Hướng dẫn chạy](../README.md).
+
 ## Phạm vi và kiến trúc
 
 | Trạng thái | Nội dung |

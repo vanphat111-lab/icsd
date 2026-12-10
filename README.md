@@ -44,6 +44,47 @@ For local testing, request the returned feed path on `http://127.0.0.1:8080`. Fo
 
 Use the calendar's current `Calendar-Revision` as `If-Calendar-Revision` on subsequent writes. The service returns plaintext feed URLs on calendar creation and token rotation. Keep the database and its WAL together on persistent local storage.
 
+## Run with Docker Compose
+
+Copy the [container configuration](deploy/icsd.example.yaml) and generate a producer key using the commands above.
+
+```sh
+cp deploy/icsd.example.yaml icsd.yaml
+```
+
+Set `auth.producers[].keys[].secret_hash` to the generated digest and `server.feed_base_url` to the public HTTPS origin for subscription links. The config file must be readable by the container's UID 10001. Use `ICSD_CONFIG` to mount a different file.
+
+Build and start from source with Docker Compose and Buildx.
+
+```sh
+export ICSD_IMAGE=icsd:compose-dev
+docker compose build
+docker compose up -d --no-build --pull never
+```
+
+To use the published image, pull it before starting the service.
+
+```sh
+unset ICSD_IMAGE
+docker compose pull
+docker compose up -d --no-build --pull never
+```
+
+Compose defaults to `ghcr.io/vanphat111-lab/icsd:dev`. Set `ICSD_IMAGE` to select another tag or a digest. Authenticate Docker to GHCR if the package requires access.
+
+The host listens on `127.0.0.1:8081` for the management API and `127.0.0.1:8080` for ICS feeds. Override the host ports with `ICSD_API_PORT` and `ICSD_FEED_PORT`. For external subscriptions, configure a host reverse proxy to terminate TLS and forward `/feeds/` to the feed port. SQLite and its WAL live in the named `calendar-data` volume, which survives container recreation and a standard `docker compose down`.
+
+## Container publishing
+
+The [CI workflow](.github/workflows/quality.yml) runs Go checks, builds a local image and tests it with Compose on pull requests. The [CD workflow](.github/workflows/publish-image.yml) calls CI for the same commit when code is pushed to `dev` or `main`, or a `v*` tag is pushed. Once CI passes, CD publishes the matching GHCR tag for `linux/amd64` and `linux/arm64`, plus a `sha-<full-commit-sha>` tag.
+
+Run the same Compose smoke test with a local image.
+
+```sh
+docker buildx build --load -t icsd:compose-dev .
+ICSD_IMAGE=icsd:compose-dev go test -tags=e2e -count=1 ./tests/e2e
+```
+
 ## Documentation
 
 - [OpenAPI 3.1 contract](docs/openapi.yaml)

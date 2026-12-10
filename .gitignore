@@ -32,3 +32,13 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Repository-local development tools
+/.tools/
+
+# Default service configuration, SQLite files and local binary
+/icsd.yaml
+/icsd.db
+/icsd.db-wal
+/icsd.db-shm
+/icsd

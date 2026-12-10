@@ -1,6 +1,6 @@
 # icsd API and ICS Format Conformance
 
-[Technical specification](technical-spec.md) · [OpenAPI](openapi.yaml) · [Conformance fixtures](fixtures/calendar-conformance.json)
+[Technical specification](technical-spec.md) · [OpenAPI](openapi.yaml) · [Conformance fixtures](../internal/calendar/testdata/calendar-conformance.json)
 
 ## Validation boundaries
 
@@ -73,7 +73,7 @@ An offline check with Python `dateutil.rrule` 4.0.0 and a zone-aware DTSTART inc
 
 ## Fixture verification and subscriptions
 
-The [fixture manifest](fixtures/calendar-conformance.json) records the API operation, prerequisites, JSON request and expected outcome. For successful cases, join `icsLines` with CRLF and append a final CRLF to obtain the expected bytes. The collection covers an exclusive all-day end, escaping and folding with Vietnamese text, floating time, empty ICS, zoned recurrence, a producer-defined timezone, and explicit DST gap/overlap. Rejected cases record expected status, code and JSON Pointer.
+The [fixture manifest](../internal/calendar/testdata/calendar-conformance.json) records the API operation, prerequisites, JSON request and expected outcome. For successful cases, join `icsLines` with CRLF and append a final CRLF to obtain the expected bytes. The collection covers an exclusive all-day end, escaping and folding with Vietnamese text, floating time, empty ICS, zoned recurrence, a producer-defined timezone, and explicit DST gap/overlap. Rejected cases record expected status, code and JSON Pointer.
 
 The accepted ICS examples were read with the independent Python `icalendar` 7.3.3 parser. Checks covered physical line lengths, decoded TEXT and parameter values, date and time types, DST offsets, the original RECURRENCE-ID, PERIOD duration and a non-IANA TZID supplied by the producer. OpenAPI validation verifies request shape separately. These checks provide an offline baseline for a future service conformance test.
 

@@ -1,4 +1,4 @@
-package calendar
+package calendar_test
 
 import (
 	"bytes"
@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/vanphat111-lab/icsd/internal/calendar"
 )
 
 const formatInput = `{"component":["vevent",[
@@ -25,16 +27,16 @@ func FuzzDecodeEvent(f *testing.F) {
 
 	version := fixedVersion()
 	f.Fuzz(func(t *testing.T, input []byte) {
-		event, err := DecodeEvent(input)
+		event, err := calendar.DecodeEvent(input)
 		if err != nil {
-			var inputErr *InputError
+			var inputErr *calendar.InputError
 			if !errors.As(err, &inputErr) || (inputErr.Status != 400 && inputErr.Status != 422) {
 				t.Fatalf("unexpected decode error: %v", err)
 			}
 			return
 		}
 
-		ics, err := EncodeICS(event, version)
+		ics, err := calendar.EncodeICS(event, version)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -56,17 +58,17 @@ func BenchmarkEventFormat(b *testing.B) {
 	b.SetBytes(int64(len(input)))
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		event, err := DecodeEvent(input)
+		event, err := calendar.DecodeEvent(input)
 		if err != nil {
 			b.Fatal(err)
 		}
-		if _, err := EncodeICS(event, version); err != nil {
+		if _, err := calendar.EncodeICS(event, version); err != nil {
 			b.Fatal(err)
 		}
 	}
 }
 
-func fixedVersion() EventVersion {
+func fixedVersion() calendar.EventVersion {
 	stamp := time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC)
-	return EventVersion{CreatedAt: stamp, UpdatedAt: stamp}
+	return calendar.EventVersion{CreatedAt: stamp, UpdatedAt: stamp}
 }

@@ -1,4 +1,4 @@
-package calendar
+package calendar_test
 
 import (
 	"bytes"
@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vanphat111-lab/icsd/internal/calendar"
 )
 
 type conformanceFixture struct {
@@ -23,25 +25,31 @@ type conformanceFixture struct {
 	} `json:"expected"`
 }
 
-func TestConformanceFixtures(t *testing.T) {
-	data, err := os.ReadFile("../../docs/fixtures/calendar-conformance.json")
+type conformanceFixtures struct {
+	AssumedState struct {
+		Clock time.Time `json:"clock"`
+	} `json:"assumedState"`
+	Accepted   []conformanceFixture `json:"accepted"`
+	Rejected   []conformanceFixture `json:"rejected"`
+	Equivalent []conformanceFixture `json:"equivalent"`
+}
+
+func loadConformanceFixtures(t *testing.T) conformanceFixtures {
+	t.Helper()
+	data, err := os.ReadFile("testdata/calendar-conformance.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	var fixtures struct {
-		AssumedState struct {
-			Clock time.Time `json:"clock"`
-		} `json:"assumedState"`
-		Accepted   []conformanceFixture `json:"accepted"`
-		Rejected   []conformanceFixture `json:"rejected"`
-		Equivalent []conformanceFixture `json:"equivalent"`
-	}
+	var fixtures conformanceFixtures
 	if err := json.Unmarshal(data, &fixtures); err != nil {
 		t.Fatal(err)
 	}
+	return fixtures
+}
 
-	version := EventVersion{CreatedAt: fixtures.AssumedState.Clock, UpdatedAt: fixtures.AssumedState.Clock}
+func TestConformanceFixtures(t *testing.T) {
+	fixtures := loadConformanceFixtures(t)
+	version := calendar.EventVersion{CreatedAt: fixtures.AssumedState.Clock, UpdatedAt: fixtures.AssumedState.Clock}
 	accepted := make(map[string]conformanceFixture)
 	for _, fixture := range fixtures.Accepted {
 		accepted[fixture.ID] = fixture
@@ -72,7 +80,7 @@ func TestConformanceFixtures(t *testing.T) {
 			continue
 		}
 		t.Run(fixture.ID, func(t *testing.T) {
-			_, err := DecodeEvent(fixture.Request)
+			_, err := calendar.DecodeEvent(fixture.Request)
 			checkInputError(t, err, fixture.Expected.Status, fixture.Expected.Code, fixture.Expected.Pointer)
 		})
 	}
@@ -91,14 +99,14 @@ func TestDecodeRejectsInvalidJSON(t *testing.T) {
 		{"bad component shape", `{"component":["vevent",[]]}`, "/component"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := DecodeEvent([]byte(test.input))
+			_, err := calendar.DecodeEvent([]byte(test.input))
 			checkInputError(t, err, 400, "invalid_request", test.pointer)
 		})
 	}
 }
 
 func TestEncodeUsesSuppliedVersionAndPreservesUnicode(t *testing.T) {
-	event, err := DecodeEvent([]byte(`{"component":["vevent",[
+	event, err := calendar.DecodeEvent([]byte(`{"component":["vevent",[
 		["uid",{},"text","test@example.test"],
 		["dtstart",{},"date-time","2026-12-10T08:00:00Z"],
 		["summary",{},"text","\uD83D\uDE80 \\uD800"]
@@ -106,12 +114,12 @@ func TestEncodeUsesSuppliedVersionAndPreservesUnicode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	version := EventVersion{
+	version := calendar.EventVersion{
 		CreatedAt: time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC),
 		UpdatedAt: time.Date(2026, 12, 9, 16, 0, 1, 0, time.FixedZone("UTC+7", 7*60*60)),
 		Sequence:  3,
 	}
-	ics, err := EncodeICS(event, version)
+	ics, err := calendar.EncodeICS(event, version)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,13 +133,13 @@ func TestEncodeUsesSuppliedVersionAndPreservesUnicode(t *testing.T) {
 	}
 }
 
-func checkFeed(t *testing.T, request []byte, version EventVersion, expected []string) {
+func checkFeed(t *testing.T, request []byte, version calendar.EventVersion, expected []string) {
 	t.Helper()
-	event, err := DecodeEvent(request)
+	event, err := calendar.DecodeEvent(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	actual, err := EncodeICS(event, version)
+	actual, err := calendar.EncodeICS(event, version)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +151,7 @@ func checkFeed(t *testing.T, request []byte, version EventVersion, expected []st
 
 func checkInputError(t *testing.T, err error, status int, code, pointer string) {
 	t.Helper()
-	var inputErr *InputError
+	var inputErr *calendar.InputError
 	if !errors.As(err, &inputErr) {
 		t.Fatalf("expected an input error, got %v", err)
 	}
@@ -160,17 +168,17 @@ func TestAlarmRepeatUsesExactJSONIntegers(t *testing.T) {
 		["repeat",{},"integer",NUMBER]],[]]]]}`
 	stamp := time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC)
 	for _, number := range []string{"2", "2.00", "0.0002e4", "20e-1"} {
-		event, err := DecodeEvent([]byte(strings.Replace(input, "NUMBER", number, 1)))
+		event, err := calendar.DecodeEvent([]byte(strings.Replace(input, "NUMBER", number, 1)))
 		if err != nil {
 			t.Fatalf("%s: %v", number, err)
 		}
-		ics, err := EncodeICS(event, EventVersion{CreatedAt: stamp, UpdatedAt: stamp})
+		ics, err := calendar.EncodeICS(event, calendar.EventVersion{CreatedAt: stamp, UpdatedAt: stamp})
 		if err != nil || !bytes.Contains(ics, []byte("\r\nREPEAT:2\r\n")) {
 			t.Errorf("%s: got %q and error %v", number, ics, err)
 		}
 	}
 	for _, number := range []string{"2.00000000000000001", "2147483648", "2e999999999999999999"} {
-		_, err := DecodeEvent([]byte(strings.Replace(input, "NUMBER", number, 1)))
+		_, err := calendar.DecodeEvent([]byte(strings.Replace(input, "NUMBER", number, 1)))
 		checkInputError(t, err, 422, "invalid_calendar_data", "/component/2/0/1/4/3")
 	}
 }
@@ -179,12 +187,12 @@ func TestLanguageParameterSyntax(t *testing.T) {
 	const input = `{"component":["vevent",[["uid",{},"text","language@example.test"],
 		["dtstart",{},"date","2026-12-10"],["summary",{"language":"TAG"},"text","Title"]],[]]}`
 	for _, tag := range []string{"vi", "sr-Latn-RS", "en-US-u-ca-gregory", "x-private", "i-default"} {
-		if _, err := DecodeEvent([]byte(strings.Replace(input, "TAG", tag, 1))); err != nil {
+		if _, err := calendar.DecodeEvent([]byte(strings.Replace(input, "TAG", tag, 1))); err != nil {
 			t.Errorf("%s: %v", tag, err)
 		}
 	}
 	for _, tag := range []string{"a", "en--US", "en-u", "x", "Klingon"} {
-		_, err := DecodeEvent([]byte(strings.Replace(input, "TAG", tag, 1)))
+		_, err := calendar.DecodeEvent([]byte(strings.Replace(input, "TAG", tag, 1)))
 		checkInputError(t, err, 422, "invalid_calendar_data", "/component/1/2/1/language")
 	}
 }

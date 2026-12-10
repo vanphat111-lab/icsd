@@ -222,7 +222,7 @@ Apply per-IP limits, an additional invalid-token budget and a global concurrency
 
 ## Conformance and compatibility
 
-The [format conformance research](format-conformance.md) documents the draft semantic validation rules, canonical equivalences and interoperability checks. Its [fixture manifest](fixtures/calendar-conformance.json) pairs API requests with expected ICS or problem responses.
+The [format conformance research](format-conformance.md) documents the draft semantic validation rules, canonical equivalences and interoperability checks. Its [fixture manifest](../internal/calendar/testdata/calendar-conformance.json) pairs API requests with expected ICS or problem responses.
 
 | Check | Pass criteria |
 | --- | --- |

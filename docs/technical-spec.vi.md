@@ -223,7 +223,7 @@ Rate limit theo IP và thêm budget cho request token không hợp lệ, cùng g
 
 ## Kiểm chứng và các quyết định trước triển khai
 
-[Bản nghiên cứu tiếng Anh](format-conformance.md) và [bộ mẫu JSON → ICS](fixtures/calendar-conformance.json) ghi chi tiết các kết quả sau.
+[Bản nghiên cứu tiếng Anh](format-conformance.md) và [bộ mẫu JSON → ICS](../internal/calendar/testdata/calendar-conformance.json) ghi chi tiết các kết quả sau.
 
 | Phần nghiên cứu | Kết quả |
 | --- | --- |

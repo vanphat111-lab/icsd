@@ -3,7 +3,6 @@ name: Publish container image
 on:
   push:
     branches: [main, dev]
-    tags: ["v*"]
 
 permissions:
   contents: read
@@ -21,6 +20,8 @@ jobs:
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
     permissions:
       contents: read
       packages: write
@@ -44,16 +45,35 @@ jobs:
       - uses: docker/metadata-action@80c7e94dd9b9319bd5eb7a0e0fe9291e23a2a2e9 # v6.1.0
         id: metadata
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ${{ env.IMAGE }}
           flavor: latest=false
           tags: |
-            type=ref,event=branch
-            type=ref,event=tag
-            type=sha,format=long
+            type=raw,value=dev-latest,enable=${{ github.ref == 'refs/heads/dev' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,format=short,enable=${{ github.ref == 'refs/heads/main' }}
       - uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f # v7.1.0
+        id: build
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.metadata.outputs.tags }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           labels: ${{ steps.metadata.outputs.labels }}
+      - name: Publish tags for the current branch head
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.metadata.outputs.tags }}
+        run: |
+          tag_args=()
+          while IFS= read -r tag; do
+            tag_args+=(--tag "$tag")
+          done <<< "$TAGS"
+
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq '.object.sha')
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "Skipping tag publication because $GITHUB_REF_NAME has moved."
+            exit 0
+          fi
+
+          docker buildx imagetools create "${tag_args[@]}" "$IMAGE@$DIGEST"

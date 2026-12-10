@@ -70,13 +70,18 @@ docker compose pull
 docker compose up -d --no-build --pull never
 ```
 
-Compose defaults to `ghcr.io/vanphat111-lab/icsd:dev`. Set `ICSD_IMAGE` to select another tag or a digest. Authenticate Docker to GHCR if the package requires access.
+Compose defaults to the stable image, `ghcr.io/vanphat111-lab/icsd:latest`. Set `ICSD_IMAGE=ghcr.io/vanphat111-lab/icsd:dev-latest` to use the development build. For a rollback, set `ICSD_IMAGE` to a previous `sha-<short-commit-sha>` tag from `main` or to a digest. Authenticate Docker to GHCR if the package requires access.
 
 The host listens on `127.0.0.1:8081` for the management API and `127.0.0.1:8080` for ICS feeds. Override the host ports with `ICSD_API_PORT` and `ICSD_FEED_PORT`. For external subscriptions, configure a host reverse proxy to terminate TLS and forward `/feeds/` to the feed port. SQLite and its WAL live in the named `calendar-data` volume, which survives container recreation and a standard `docker compose down`.
 
 ## Container publishing
 
-The [CI workflow](.github/workflows/quality.yml) runs Go checks, builds a local image and tests it with Compose on pull requests. The [CD workflow](.github/workflows/publish-image.yml) calls CI for the same commit when code is pushed to `dev` or `main`, or a `v*` tag is pushed. Once CI passes, CD publishes the matching GHCR tag for `linux/amd64` and `linux/arm64`, plus a `sha-<full-commit-sha>` tag.
+The [CI workflow](.github/workflows/quality.yml) runs Go checks, builds a local image and tests it with Compose on pull requests. The [CD workflow](.github/workflows/publish-image.yml) runs on pushes to `dev` and `main`. After CI passes for the same commit, CD builds for `linux/amd64` and `linux/arm64` and checks that the commit is still the branch head before publishing tags to GHCR.
+
+| Branch | Published image tags |
+| --- | --- |
+| `dev` | `dev-latest` |
+| `main` | `latest`, `sha-<short-commit-sha>` |
 
 Run the same Compose smoke test with a local image.
 
